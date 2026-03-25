@@ -1,0 +1,44 @@
+{
+  "name": "agent-chat-ollama",
+  "nodes": [
+    {
+      "parameters": {
+        "path": "agent-chat",
+        "httpMethod": "POST",
+        "responseMode": "lastNode"
+      },
+      "id": "webhook_agent_chat",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [340, 260]
+    },
+    {
+      "parameters": {
+        "jsCode": "const body = $json;\nconst history = body.messages || [];\n\nconst messages = [\n  {\n    role: \"system\",\n    content:\n      \"You are an internal insurance assistant for human agents. \" +\n      \"Answer clearly. If needed, ask clarifying questions.\",\n  },\n  ...history.map((m) => ({ role: m.role, content: m.content })),\n];\n\nconst model = body.model || \"qwen2.5:7b\";\nconst ollamaBaseUrl = body.ollama_base_url || \"http://127.0.0.1:11434\";\nconst url = `${ollamaBaseUrl.replace(/\\/$/, \"\")}/api/chat`;\n\ntry {\n  const resp = await this.helpers.httpRequest({\n    method: \"POST\",\n    url,\n    body: { model, messages, stream: false },\n    json: true,\n    timeout: 60000,\n  });\n\n  const reply = (resp && resp.message && resp.message.content) || \"\";\n  if (reply) {\n    return [\n      {\n        json: {\n          reply,\n          session_id: body.session_id,\n        },\n      },\n    ];\n  }\n\n  return [\n    {\n      json: {\n        reply: \"(no reply)\",\n        session_id: body.session_id,\n        debug: {\n          ollama_url: url,\n          model,\n          resp_keys: resp && typeof resp === \"object\" ? Object.keys(resp) : null,\n        },\n      },\n    },\n  ];\n} catch (err) {\n  const msg = err?.message || String(err);\n  return [\n    {\n      json: {\n        reply: \"\",\n        session_id: body.session_id,\n        error: msg,\n        ollama_url: url,\n        model,\n      },\n    },\n  ];\n}\n"
+      },
+      "id": "code_build_prompt",
+      "name": "OllamaAgent",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [620, 260]
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "OllamaAgent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {},
+  "versionId": "00000000-0000-0000-0000-000000000000"
+}
+

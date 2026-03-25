@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>AI Chat</title>
+
+    <script src="https://unpkg.com/htmx.org@1.9.10"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+  </head>
+
+  <body class="bg-gray-50 flex items-center justify-center min-h-screen">
+    <div
+      class="w-full max-w-md bg-white shadow rounded-lg p-4 flex flex-col h-[520px]"
+    >
+      <!-- CHAT -->
+      <div id="chat-area" class="flex-1 overflow-y-auto space-y-2 mb-3"></div>
+
+      <!-- THINKING -->
+      <div id="thinking" class="hidden">
+        <div class="flex justify-start">
+          <div class="bg-zinc-200 px-3 py-2 rounded text-sm animate-pulse">
+            Thinking...
+          </div>
+        </div>
+      </div>
+
+      <!-- INPUT -->
+      <div class="flex gap-2 mt-2">
+        <input
+          id="message-input"
+          name="message"
+          class="flex-1 border rounded p-2"
+          placeholder="Say something..."
+          autocomplete="off"
+        />
+
+        <!-- VOICE BUTTON -->
+        <button
+          type="button"
+          class="bg-blue-600 text-white px-3 py-2 rounded"
+          onclick="startVoice()"
+        >
+          🎤
+        </button>
+
+        <!-- SEND BUTTON (HTMX) -->
+        <button
+          class="bg-green-600 text-white px-4 py-2 rounded"
+          hx-post="http://127.0.0.1:8000/api/ninja/agent/chat/"
+          hx-trigger="click"
+          hx-include="#message-input"
+          hx-target="#chat-area"
+          hx-swap="beforeend"
+          hx-on:htmx:before-request="onSend()"
+          hx-on:htmx:after-request="onDone()"
+        >
+          Send
+        </button>
+      </div>
+    </div>
+
+    <script>
+      let sessionId = localStorage.getItem("sessionId");
+
+      function onSend() {
+        document.getElementById("thinking").classList.remove("hidden");
+
+        const input = document.getElementById("message-input");
+        const msg = input.value;
+
+        if (!msg.trim()) return;
+
+        appendUser(msg);
+        input.value = "";
+      }
+
+      function onDone() {
+        document.getElementById("thinking").classList.add("hidden");
+      }
+
+      function appendUser(text) {
+        const chat = document.getElementById("chat-area");
+
+        const div = document.createElement("div");
+        div.className = "flex justify-end";
+
+        div.innerHTML = `
+          <div class="bg-blue-600 text-white px-3 py-2 rounded text-sm max-w-[75%]">
+            ${text}
+          </div>
+        `;
+
+        chat.appendChild(div);
+        chat.scrollTop = chat.scrollHeight;
+      }
+
+      function startVoice() {
+        const SpeechRecognition =
+          window.SpeechRecognition || window.webkitSpeechRecognition;
+
+        if (!SpeechRecognition) {
+          alert("Voice not supported in this browser");
+          return;
+        }
+
+        const recognition = new SpeechRecognition();
+        recognition.lang = "en-US";
+
+        recognition.onresult = (event) => {
+          const text = event.results[0][0].transcript;
+          document.getElementById("message-input").value = text;
+        };
+
+        recognition.start();
+      }
+    </script>
+  </body>
+</html>
